@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monthly spend recap</title>
+<meta name="description" content="Upload a Cashew CSV export and get a monthly spending recap. Runs entirely in your browser.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f5;--surface:#fff;--ink:#1d2623;--mute:#6a7570;--line:#dde2de;--inc:#2f7d5b;--exp:#d9822b;--sav:#3a6ea5;--neg:#b3402f;--p1:#4c78a8;--p2:#e08a1e;--p3:#54a24b;--p4:#b279a2;--p5:#d4605c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a18;--surface:#1c2421;--ink:#e8eeea;--mute:#9aa7a1;--line:#2d3833;--inc:#5cc29a;--exp:#f0a050;--sav:#6fa3dc;--neg:#e5806e;--p1:#7aa6d4;--p2:#f0a050;--p3:#7bc472;--p4:#c99bc0;--p5:#ef8a86;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141a18;--surface:#1c2421;--ink:#e8eeea;--mute:#9aa7a1;--line:#2d3833;--inc:#5cc29a;--exp:#f0a050;--sav:#6fa3dc;--neg:#e5806e;--p1:#7aa6d4;--p2:#f0a050;--p3:#7bc472;--p4:#c99bc0;--p5:#ef8a86;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 18px 56px}
+h1{font:600 28px/1.2 "IBM Plex Serif",Georgia,serif;margin:0 0 6px}
+h2{font:600 19px/1.3 "IBM Plex Serif",Georgia,serif;margin:30px 0 6px}
+.sub,.note{color:var(--mute);max-width:62ch}.sub{margin:0 0 18px}.note{font-size:14px}
+.q{margin:0 0 10px;max-width:62ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn,button,select{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer}
+.btn.p{background:var(--sav);border-color:var(--sav);color:#fff}
+svg{display:block}svg text{fill:var(--mute);font:600 12px "IBM Plex Sans",system-ui,sans-serif}
+.pie{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.pie svg{width:150px;height:150px;flex:none}
+.lg{flex:1;min-width:200px}
+.lg div{display:flex;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.lg i{width:10px;height:10px;border-radius:2px;flex:none}.lg span{flex:1}
+.lg b{font-weight:600;font-variant-numeric:tabular-nums;min-width:62px;text-align:right}
+.lg small,.lg em{font-style:normal;font-size:13px;font-variant-numeric:tabular-nums;min-width:62px;text-align:right;color:var(--mute)}
+.lg em.pos{color:var(--inc)}.lg em.neg{color:var(--neg)}.lg .h{color:var(--mute);font-size:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;margin-bottom:8px}
+.two svg{width:100%;max-width:140px;height:auto;margin:0 auto}.cap{margin:2px 0 0;font-size:13px;color:var(--mute)}
+svg text{pointer-events:none}
+.sl{cursor:pointer;transition:opacity .15s,transform .15s;outline:none}
+.lg div[data-n]{cursor:pointer;border-radius:6px;padding:2px 4px;margin-left:-4px}
+.lg div.on{background:var(--bg);outline:1px solid var(--line)}
+.dr{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.dr .q{font-size:15px;margin-bottom:8px}
+.fx{margin:2px 0 10px;padding-left:18px;font-size:14px;color:var(--mute)}.fx li{margin:3px 0}
+ul{padding-left:20px;margin:6px 0}li{margin:7px 0;max-width:64ch}
+</style>
+</head>
+<body>
+<main>
+<h1>Monthly spend recap</h1>
+<p class="sub">Upload the Cashew CSV export and pick a month. The file is read in this browser and is not uploaded anywhere. Balance corrections and transfers are excluded, and Savings/Investments is shown apart from expenses.</p>
+<div id="ctl" class="card ctl">
+ <label class="btn p">Choose CSV<input type="file" id="f" accept=".csv,text/csv" hidden></label>
+ <select id="sel" aria-label="Month" hidden></select>
+ <select id="cmp" aria-label="Compare to" hidden></select>
+ <button id="sv" class="btn p" hidden>Save PDF</button>
+ <button id="sh" hidden>Save HTML</button>
+ <span id="msg" class="note" style="margin:0"></span>
+</div>
+<div id="rep"></div>
+</main>
+<script>
+var DLX={save:async function(o){var a=document.createElement("a");a.href=URL.createObjectURL(o.data);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},5000)}};
+var FN="",MS={},KEYS=[],cur="",CN=1,SEL={},BL=[],MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmt(n){return Math.round(n).toLocaleString("en-US")}
+function pm(v){return (v<0?"−":"+")+"₱"+fmt(Math.abs(v))}
+function pp(v){return (v<0?"−":"")+"₱"+fmt(Math.abs(v))}
+function pc(v,d){return d?(v/d*100).toFixed(1)+"%":"0%"}
+function lab(v){return v>=1000?(v/1000).toFixed(v%1000?1:0)+"k":String(Math.round(v))}
+function dim(k){return new Date(+k.slice(0,4),+k.slice(5),0).getDate()}
+function mname(k){return MN[+k.slice(5)-1]}
+function parse(t){var r=[],row=[],f="",q=false,i,c;t=t.replace(/^\uFEFF/,"");
+ for(i=0;i<t.length;i++){c=t[i];
+  if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c=='"')q=true;else if(c==","){row.push(f);f=""}
+  else if(c=="\n"||c=="\r"){if(c=="\r"&&t[i+1]=="\n")i++;row.push(f);f="";if(row.length>1||row[0])r.push(row);row=[]}
+  else f+=c}
+ if(f||row.length){row.push(f);r.push(row)}return r}
+function load(txt){var r=parse(txt),h=r[0].map(function(x){return x.trim().toLowerCase()});
+ var iD=h.indexOf("date"),iA=h.indexOf("amount"),iC=h.indexOf("category name"),iS=h.indexOf("subcategory name"),iI=h.indexOf("income");
+ if(iD<0||iA<0||iC<0)return false;
+ var M={};
+ r.slice(1).forEach(function(x){var d=(x[iD]||"").slice(0,10),a=parseFloat(x[iA]);
+  if(!/^\d{4}-\d\d-\d\d$/.test(d)||isNaN(a))return;
+  var c=(x[iC]||"").trim(),k=d.slice(0,7),dy=+d.slice(8),m=M[k]||(M[k]={inc:0,exp:0,sav:0,cat:{},sub:{},cs:{},cnt:{},last:0});
+  m.last=Math.max(m.last,dy);
+  if(c=="Balance Correction")return;
+  if(c=="Savings/Investments"){m.sav-=a;var ss=(iS>=0&&(x[iS]||"").trim())||"Untagged",z=m.cs[c]||(m.cs[c]={});z[ss]=(z[ss]||0)-a;return}
+  if(iI>=0?/^true$/i.test(x[iI]):a>0){m.inc+=a;return}
+  var e=-a,s=(iS>=0&&(x[iS]||"").trim())||"Untagged";
+  m.exp+=e;m.cat[c]=(m.cat[c]||0)+e;m.sub[s]=(m.sub[s]||0)+e;var z2=m.cs[c]||(m.cs[c]={});z2[s]=(z2[s]||0)+e;m.cnt[s]=(m.cnt[s]||0)+1});
+ MS=M;KEYS=Object.keys(M).sort();return KEYS.length>0}
+function mean(ks){var o={inc:0,exp:0,sav:0,cat:{},sub:{},cs:{}},n=ks.length;
+ ks.forEach(function(k){var m=MS[k];o.inc+=m.inc/n;o.exp+=m.exp/n;o.sav+=m.sav/n;
+  for(var c in m.cat)o.cat[c]=(o.cat[c]||0)+m.cat[c]/n;for(var s in m.sub)o.sub[s]=(o.sub[s]||0)+m.sub[s]/n;for(var c2 in m.cs){var d=o.cs[c2]||(o.cs[c2]={});for(var s2 in m.cs[c2])d[s2]=(d[s2]||0)+m.cs[c2][s2]/n}});return o}
+function pie(it,ctr,b,sel){var nz=it.filter(function(x){return x.v>0}),tot=nz.reduce(function(a,x){return a+x.v},0),R=54,r=33,a=-Math.PI/2,ce=ctr,s="<svg viewBox=\"0 0 120 120\" role=\"img\" aria-label=\"Pie chart\">";
+ if(!tot)return s+"</svg>";
+ nz.forEach(function(x){if(sel==x.n)ce=lab(x.v)});
+ var at=function(x,ex){return (b?" class=\"sl\" tabindex=\"0\" role=\"button\" data-b=\""+b+"\" data-n=\""+esc(x.n)+"\" aria-label=\""+esc(x.n)+"\"":"")+(sel&&sel!=x.n?" opacity=\".35\"":"")+(ex||"")};
+ if(nz.length==1)s+="<circle cx=\"60\" cy=\"60\" r=\""+(R+r)/2+"\" fill=\"none\" stroke=\"var("+nz[0].c+")\" stroke-width=\""+(R-r)+"\""+at(nz[0])+"/>";
+ else nz.forEach(function(x){var t=x.v/tot*2*Math.PI,e=a+t,L=t>Math.PI?1:0,mid=a+t/2,p=function(q,u){return (60+q*Math.cos(u)).toFixed(2)+" "+(60+q*Math.sin(u)).toFixed(2)},tr=sel==x.n?" transform=\"translate("+(4*Math.cos(mid)).toFixed(2)+" "+(4*Math.sin(mid)).toFixed(2)+")\"":"";
+  s+="<path d=\"M"+p(R,a)+"A"+R+" "+R+" 0 "+L+" 1 "+p(R,e)+"L"+p(r,e)+"A"+r+" "+r+" 0 "+L+" 0 "+p(r,a)+"Z\" fill=\"var("+x.c+")\" stroke=\"var(--surface)\" stroke-width=\"1.5\""+at(x,tr)+"/>";a=e});
+ return s+(ce?"<text x=\"60\" y=\"64\" text-anchor=\"middle\">"+ce+"</text>":"")+"</svg>"}
+function lgrow(x,b,sel,tail){return "<div"+(b?" data-b=\""+b+"\" data-n=\""+esc(x.n)+"\" tabindex=\"0\" role=\"button\"":"")+(sel==x.n?" class=\"on\"":"")+"><i style=\"background:var("+x.c+")\"></i><span>"+esc(x.n)+"</span>"+tail+"</div>"}
+function drow(y,tot){return "<b>₱"+fmt(y.v)+"</b>"+(y.b===undefined?"<small>"+pc(y.v,tot)+"</small>":"<small>₱"+fmt(y.b)+"</small><em class=\""+(Math.abs(y.v-y.b)<1?"":y.v>y.b?"neg":"pos")+"\">"+pm(y.v-y.b)+"</em>")}
+function drill(sel,it,kids,info){var x=null;it.forEach(function(y){if(y.n==sel)x=y});if(!x)return "";var k=kids?kids(sel):null,r=info(x),h="<div class=\"dr\"><p class=\"q\"><b>"+esc(sel)+"</b>: "+r[0]+"</p>"+(r.length>1?"<ul class=\"fx\">"+r.slice(1).filter(Boolean).map(function(t){return "<li>"+esc(t)+"</li>"}).join("")+"</ul>":"");
+ if(k&&k.length>1){var tot=k.reduce(function(a,y){return a+y.v},0);h+="<div class=\"pie\">"+pie(k,lab(x.v))+"<div class=\"lg\">"+k.map(function(y){return lgrow(y,0,"",drow(y,tot))}).join("")+"</div></div>"}
+ return h+"</div>"}
+function block(id,t,q,it,den,ctr,sel,kids,info){return "<h2>"+t+"</h2><p class=\"q\">"+q+"</p><div class=\"card\"><div class=\"pie\">"+pie(it,ctr,id,sel)+"<div class=\"lg\">"+it.filter(function(x){return x.v>0}).map(function(x){return lgrow(x,id,sel,"<b>₱"+fmt(x.v)+"</b><small>"+pc(x.v,den)+"</small>")}).join("")+"</div></div>"+drill(sel,it,kids,info)+"</div>"}
+function topSubs(m,n){return Object.keys(m.sub).filter(function(s){return s!="Untagged"}).sort(function(x,y){return m.sub[y]-m.sub[x]}).slice(0,n)}
+var PL=["--p1","--p2","--p3","--p4","--p5"];
+function mix(m,names){var s=0,it=names.map(function(n,i){var v=Math.max(0,m.sub[n]||0);s+=v;return {n:n,v:v,c:PL[i]}});it.push({n:"Other",v:Math.max(0,m.exp-s),c:"--mute"});return it}
+function tops(o,n){o=o||{};var ks=Object.keys(o).filter(function(s){return o[s]>0}).sort(function(a,b){return o[b]-o[a]}),it=ks.slice(0,n||5).map(function(s,i){return {n:s,v:o[s],c:PL[i]}}),r=ks.slice(n||5).reduce(function(a,s){return a+o[s]},0);if(r>0)it.push({n:"Other",v:r,c:"--mute"});return it}
+function cblock(id,t,q,a,b,lb,sel,kids,info){var nm=topSubs(a,5),A=mix(a,nm),B=mix(b,nm);
+ var rows=A.map(function(x,i){var d=x.v-B[i].v,c=Math.abs(d)<1?"":d>0?"neg":"pos";return lgrow(x,id,sel,"<b>₱"+fmt(x.v)+"</b><small>₱"+fmt(B[i].v)+"</small><em class=\""+c+"\">"+pm(d)+"</em>")}).join("");
+ return "<h2>"+t+"</h2><p class=\"q\">"+q+"</p><div class=\"card\"><div class=\"two\"><div>"+pie(A,lab(a.exp),id,sel)+"<p class=\"cap\">This month</p></div><div>"+pie(B,lab(b.exp),id,sel)+"<p class=\"cap\">"+esc(lb)+"</p></div></div><div class=\"lg\"><div class=\"h\"><span>Expense mix</span><b>This</b><small>Base</small><em>Change</em></div>"+rows+"</div>"+drill(sel,A,kids,info)+"</div>"}
+function ql(a,b,lb){var d=function(f){return pm(f(a)-f(b))};var ex=function(m){return m.exp},sv=function(m){return m.sav},lo=function(m){return m.inc-m.exp-m.sav};
+ return "Against "+esc(lb)+": expenses "+d(ex)+" ("+(b.exp?((a.exp-b.exp)/b.exp*100>=0?"+":"−")+Math.abs((a.exp-b.exp)/b.exp*100).toFixed(1)+"%":"n/a")+"), savings "+d(sv)+", left over "+d(lo)+"."}
+function finds(a,b,lb){var o=[],de=a.exp-b.exp;
+ o.push("Expenses were ₱"+fmt(Math.abs(de))+(b.exp?" ("+Math.abs(de/b.exp*100).toFixed(1)+"%)":"")+(de<0?" below ":" above ")+lb+".");
+ var ds=Object.keys(a.sub).concat(Object.keys(b.sub)).filter(function(s,i,z){return z.indexOf(s)==i}).map(function(s){return [s,(a.sub[s]||0)-(b.sub[s]||0)]}).sort(function(x,y){return y[1]-x[1]});
+ if(ds[0]&&ds[0][1]>=300)o.push("Largest increase against "+lb+": "+ds[0][0]+" (+₱"+fmt(ds[0][1])+").");
+ var l=ds[ds.length-1];if(l&&l[1]<=-300)o.push("Largest decrease against "+lb+": "+l[0]+" (−₱"+fmt(-l[1])+").");
+ return o}
+function render(k){cur=k;var m=MS[k],i=KEYS.indexOf(k);CN=Math.max(1,Math.min(CN,i));var pk=i>0?KEYS.slice(i-CN,i):[],avg=pk.length?mean(pk):null,prev=null;
+ var n=dim(k),partial=i==KEYS.length-1&&m.last<n-2,nd=m.cat.Needs||0,wt=m.cat.Wants||0,ot=Math.max(0,m.exp-nd-wt),net=m.inc-m.exp-m.sav,den=m.inc||(m.exp+m.sav),rate=m.inc?m.sav/m.inc*100:0;
+ var pl="",al=avg?(pk.length==1?"the previous month ("+mname(pk[0])+" "+pk[0].slice(0,4)+")":"the "+pk.length+"-month average ("+mname(pk[0])+" "+pk[0].slice(0,4)+" to "+mname(pk[pk.length-1])+" "+pk[pk.length-1].slice(0,4)+")"):"";
+ var h="<h2 style=\"margin-top:26px;font-size:22px\">"+mname(k)+" 1–"+(partial?m.last:n)+", "+k.slice(0,4)+(partial?" (partial month)":"")+"</h2>";
+ var it=[{n:"Needs",v:nd,c:"--inc"},{n:"Wants",v:wt,c:"--exp"}];if(ot>0.5)it.push({n:"Other expenses",v:ot,c:"--p4"});
+ it.push({n:"Savings",v:m.sav,c:"--sav"},{n:"Left over",v:Math.max(0,net),c:"--mute"});
+ var ts=topSubs(m,3),nm5=topSubs(m,5),bl=pk.length==1?mname(pk[0]):pk.length+"-mo avg",hint=" Tap a slice for detail.",win=KEYS.slice(Math.max(0,i-5),i+1);
+ var bv=function(v,b){return avg?" · "+pm(v-b)+" vs "+bl:""};
+ var csm=function(mo,f){var o={};Object.keys(mo.cs||{}).filter(f).forEach(function(c){for(var q in mo.cs[c])o[q]=(o[q]||0)+mo.cs[c][q]});return o};
+ var rest=function(mo){var o={};for(var s in mo.sub)if(nm5.indexOf(s)<0)o[s]=mo.sub[s];return o};
+ var o5=function(){return rest(m)};
+ var ob=function(ex){var t=0;for(var s in avg.sub)if(ex.indexOf(s)<0)t+=avg.sub[s];return t};
+ var rng=function(f,v){if(win.length<3)return "";var vs=win.map(function(k){return f(MS[k])}),mx=Math.max.apply(null,vs),mn=Math.min.apply(null,vs),w=win.length;return mx-mn<1?"Unchanged across the last "+w+" months.":v>=mx-0.5?"Highest of the last "+w+" months (range "+pp(mn)+" to "+pp(mx)+").":v<=mn+0.5?"Lowest of the last "+w+" months (range "+pp(mn)+" to "+pp(mx)+").":"Range over the last "+w+" months: "+pp(mn)+" to "+pp(mx)+"."};
+ var mv=function(c,b){if(!avg)return "";var ds=Object.keys(c).concat(Object.keys(b)).filter(function(s,j,z){return z.indexOf(s)==j}).map(function(s){return [s,(c[s]||0)-(b[s]||0)]}).sort(function(x,y){return y[1]-x[1]}),u=ds[0],d=ds[ds.length-1],o=[];if(u&&u[1]>=200)o.push(u[0]+" "+pm(u[1]));if(d&&d[1]<=-200&&d!==u)o.push(d[0]+" "+pm(d[1]));return o.length?"Biggest movers vs "+bl+": "+o.join(", ")+".":""};
+ var shr=function(v,den2,b2,bden){return avg&&bden?"Share: "+pc(v,den2)+" vs "+pc(b2,bden)+" in "+bl+".":"Share: "+pc(v,den2)+"."};
+ var G={"Needs":function(x){return x.cat.Needs||0},"Wants":function(x){return x.cat.Wants||0},"Savings":function(x){return x.sav},"Other expenses":function(x){return Math.max(0,x.exp-(x.cat.Needs||0)-(x.cat.Wants||0))},"Left over":function(x){return x.inc-x.exp-x.sav}};
+ var FL={"Needs":function(c){return c=="Needs"},"Wants":function(c){return c=="Wants"},"Savings":function(c){return c=="Savings/Investments"},"Other expenses":function(c){return c!="Needs"&&c!="Wants"&&c!="Savings/Investments"}};
+ var F1=function(n){var g=G[n],v=g(m),o=[shr(v,den,avg?g(avg):0,avg?avg.inc:0),rng(g,v)];if(FL[n])o.push(mv(csm(m,FL[n]),avg?csm(avg,FL[n]):{}));return o};
+ var F2=function(n){var oth=n=="Other",g=oth?function(x){var t=0;for(var s in x.sub)if(nm5.indexOf(s)<0)t+=x.sub[s];return t}:function(x){return x.sub[n]||0},v=g(m),o=[shr(v,m.exp,avg?g(avg):0,avg?avg.exp:0),rng(g,v)];
+  if(oth)o.push(mv(rest(m),avg?rest(avg):{}));
+  else{var c=m.cnt[n]||0;if(c){var t="Entries: "+c+", averaging ₱"+fmt(v/c)+" each";if(avg){var bc=0,bs=0;pk.forEach(function(k){bc+=MS[k].cnt[n]||0;bs+=MS[k].sub[n]||0});if(bc){var ac=bc/pk.length;t+=" (vs "+ac.toFixed(ac%1?1:0)+" entries at ₱"+fmt(bs/bc)+" in "+bl+")"}}o.push(t+".")}}
+  return o};
+ var q1="Needs "+pc(nd,den)+", Wants "+pc(wt,den)+" and Savings "+pc(m.sav,den)+" of ₱"+fmt(den)+" income"+(net<0?"; overspent by ₱"+fmt(-net)+".":"; "+pc(net,den)+" left over.")+hint;
+ var bm=avg?{"Needs":avg.cat.Needs||0,"Wants":avg.cat.Wants||0,"Other expenses":Math.max(0,avg.exp-(avg.cat.Needs||0)-(avg.cat.Wants||0)),"Savings":avg.sav,"Left over":avg.inc-avg.exp-avg.sav}:null;
+ BL=[];SEL={};
+ BL[1]=function(sel){return block(1,"Needs, Wants and Savings",q1,it,den,lab(m.inc),sel,function(n){return FL[n]&&n!="Other expenses"?tops(csm(m,FL[n])):n=="Other expenses"?tops(csm(m,FL[n])):null},function(x){return ["₱"+fmt(x.v)+" ("+pc(x.v,den)+" of income)"+(bm&&bm[x.n]!==undefined?bv(x.v,bm[x.n]):"")].concat(F1(x.n))})};
+ BL[2]=function(sel){return block(2,"Where expenses went","Largest: "+ts.map(function(s){return esc(s)+" "+pc(m.sub[s],m.exp)}).join(", ")+" of ₱"+fmt(m.exp)+" expenses."+hint,mix(m,nm5),m.exp,lab(m.exp),sel,function(n){return n=="Other"?tops(o5()):null},function(x){return ["₱"+fmt(x.v)+" ("+pc(x.v,m.exp)+" of expenses)"+(avg?bv(x.v,x.n=="Other"?ob(nm5):avg.sub[x.n]||0):"")].concat(F2(x.n))})};
+ if(avg)BL[3]=function(sel){return cblock(3,pk.length==1?"Versus previous month":"Versus "+pk.length+"-month average",ql(m,avg,al)+hint,m,avg,bl,sel,function(n){if(n!="Other")return null;var t=tops(o5()),nn=t.filter(function(z){return z.n!="Other"}).map(function(z){return z.n});t.forEach(function(y){y.b=y.n=="Other"?ob(nm5.concat(nn)):avg.sub[y.n]||0});return t},function(x){var b=x.n=="Other"?ob(nm5):avg.sub[x.n]||0;return ["₱"+fmt(x.v)+" vs ₱"+fmt(b)+" ("+pm(x.v-b)+(b?", "+(x.v>=b?"+":"−")+Math.abs((x.v-b)/b*100).toFixed(0)+"%":"")+")"].concat(F2(x.n))})};
+ for(var bi=1;bi<BL.length;bi++)h+="<div id=\"b"+bi+"\">"+BL[bi]()+"</div>";
+ var sm="In "+mname(k)+" "+k.slice(0,4)+", income was ₱"+fmt(m.inc)+", expenses ₱"+fmt(m.exp)+" and savings ₱"+fmt(m.sav)+" ("+rate.toFixed(1)+"% of income), leaving "+(net<0?"a shortfall of ₱"+fmt(-net):"₱"+fmt(net))+".";
+ if(prev)sm+=" "+finds(m,prev,pl)[0];if(avg)sm+=" "+finds(m,avg,al)[0];
+ var kf=[];
+ if(ts.length>1)kf.push(ts[0]+" and "+ts[1]+" together make up "+pc(m.sub[ts[0]]+m.sub[ts[1]],m.exp)+" of expenses.");
+ kf.push("Needs were "+pc(nd,den)+" and Wants "+pc(wt,den)+" of income"+(avg&&avg.inc?"; Wants were "+pc(avg.cat.Wants||0,avg.inc)+(pk.length==1?" in the previous month.":" on average over "+pk.length+" months."):"."));
+ if(prev)kf=kf.concat(finds(m,prev,pl).slice(1));if(avg)kf=kf.concat(finds(m,avg,al).slice(1));
+ var ut=m.sub.Untagged||0;if(ut>0)kf.push("₱"+fmt(ut)+" ("+pc(ut,m.exp)+") of expenses has no subcategory.");
+ var rc=[];
+ if(net<den*0.02)rc.push("Margin is thin (₱"+fmt(net)+" left). Keep a ₱2,000–3,000 cash float before moving leftovers into savings.");
+ if(avg){var up=Object.keys(m.sub).map(function(s){return [s,m.sub[s]-(avg.sub[s]||0)]}).sort(function(x,y){return y[1]-x[1]})[0];
+  if(up&&up[1]>=300)rc.push("Review "+up[0]+": it ran ₱"+fmt(up[1])+" above its average of ₱"+fmt(avg.sub[up[0]]||0)+". A cap near that average would keep it in line.")}
+ if(ut>m.exp*0.05)rc.push("Tag the ₱"+fmt(ut)+" of untagged expenses so the breakdown stays reliable.");
+ rc.push(rate<20?"Savings were "+rate.toFixed(1)+"% of income. Automating a fixed amount on each payday would help lift it.":"Savings rate is healthy at "+rate.toFixed(1)+"%. Keep the payday transfers steady.");
+ var li=function(a){return "<ul>"+a.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>"};
+ h+="<h2>Summary</h2><p class=\"q\">"+esc(sm)+"</p><h2>Key findings</h2>"+li(kf)+"<h2>Recommendations</h2>"+li(rc.slice(0,4));
+ $("rep").innerHTML=h}
+function buildCmp(k){var i=KEYS.indexOf(k),o="",j;for(j=1;j<=Math.min(6,i);j++)o+="<option value=\""+j+"\">"+(j==1?"Compare to previous month":"Compare to "+j+"-month average")+"</option>";$("cmp").innerHTML=o;$("cmp").hidden=!o;CN=Math.max(1,Math.min(CN,i));if(o)$("cmp").value=CN}
+function tap(e){var t=e.target.closest&&e.target.closest("[data-b]");if(!t)return;var b=+t.getAttribute("data-b"),n=t.getAttribute("data-n");SEL[b]=SEL[b]==n?null:n;$("b"+b).innerHTML=BL[b](SEL[b])}
+$("rep").addEventListener("click",tap);
+$("rep").addEventListener("keydown",function(e){if(e.key=="Enter"||e.key==" "){if(e.target.closest&&e.target.closest("[data-b]")){e.preventDefault();tap(e)}}});
+$("f").addEventListener("change",function(e){var fl=e.target.files[0];if(!fl)return;var rd=new FileReader();
+ rd.onload=function(){var ok=false;try{ok=load(rd.result)}catch(x){}
+  if(!ok){$("msg").textContent="Could not read this file. A Cashew CSV with date, amount and category name columns is expected.";return}
+  var last=KEYS[KEYS.length-1],def=MS[last].last<dim(last)-2&&KEYS.length>1?KEYS[KEYS.length-2]:last;
+  $("sel").innerHTML=KEYS.slice().reverse().map(function(k){return "<option value=\""+k+"\">"+mname(k)+" "+k.slice(0,4)+"</option>"}).join("");
+  $("sel").value=def;$("sel").hidden=false;$("sv").hidden=false;$("sh").hidden=false;FN=fl.name;$("msg").textContent=fl.name;buildCmp(def);render(def)};
+ rd.readAsText(fl)});
+$("sel").addEventListener("change",function(){buildCmp($("sel").value);render($("sel").value)});
+$("cmp").addEventListener("change",function(){CN=+$("cmp").value;render(cur)});
+function loadJs(u){return new Promise(function(res,rej){var s=document.createElement("script");s.src=u;s.onload=res;s.onerror=function(){rej(new Error("load"))};document.head.appendChild(s)})}
+async function savePdf(){var dl=DLX;if(!dl){$("msg").textContent="Saving is not available in this view.";return}
+ var btn=$("sv"),brk=[];btn.disabled=true;$("msg").textContent="Preparing PDF…";
+ try{
+  if(!window.html2canvas)await loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+  if(!window.jspdf)await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  var cv=await html2canvas(document.querySelector("main"),{scale:2,windowWidth:760,backgroundColor:"#f6f7f5",onclone:function(d){
+   d.documentElement.setAttribute("data-theme","light");var cs=d.defaultView.getComputedStyle(d.documentElement),mute=cs.getPropertyValue("--mute").trim();
+   var rs=function(v){return v.replace(/var\((--[\w-]+)\)/g,function(a,n){return cs.getPropertyValue(n).trim()})};
+   d.querySelectorAll("svg *").forEach(function(e){["fill","stroke"].forEach(function(a){var v=e.getAttribute(a);if(v&&v.indexOf("var(")>=0)e.setAttribute(a,rs(v))});if(e.tagName=="text"){e.setAttribute("fill",mute);e.setAttribute("font-size","12");e.setAttribute("font-weight","600");e.setAttribute("font-family","IBM Plex Sans, Arial, sans-serif")}});
+   ["#ctl",".sub"].forEach(function(q){var e=d.querySelector(q);if(e)e.style.display="none"});
+   var t0=d.querySelector("main").getBoundingClientRect().top;d.querySelectorAll("#rep h2").forEach(function(h){brk.push((h.getBoundingClientRect().top-t0)*2)})}});
+  var pdf=new window.jspdf.jsPDF({unit:"pt",format:"a4"}),PW=pdf.internal.pageSize.getWidth(),PH=pdf.internal.pageSize.getHeight(),G=28,cw=PW-2*G,r=cw/cv.width,pxH=(PH-2*G)/r,y=0,first=true;
+  while(y<cv.height-1){var end=Math.round(Math.min(cv.height,y+pxH));
+   if(end<cv.height){var cand=brk.filter(function(t){return t>y+pxH*0.35&&t<=end});if(cand.length)end=Math.round(cand[cand.length-1])}
+   var sh=end-y,pg=document.createElement("canvas");pg.width=cv.width;pg.height=sh;var cx=pg.getContext("2d");cx.fillStyle="#f6f7f5";cx.fillRect(0,0,pg.width,sh);cx.drawImage(cv,0,y,cv.width,sh,0,0,cv.width,sh);
+   if(!first)pdf.addPage();first=false;pdf.setFillColor(246,247,245);pdf.rect(0,0,PW,PH,"F");pdf.addImage(pg.toDataURL("image/jpeg",0.92),"JPEG",G,G,cw,sh*r);y=end}
+  await dl.save({filename:"monthly-recap-"+cur+".pdf",data:pdf.output("blob")});$("msg").textContent=FN;
+ }catch(x){$("msg").textContent=x&&x.code=="declined"?FN:"Could not create the PDF."}
+ btn.disabled=false}
+$("sv").addEventListener("click",savePdf);
+$("sh").addEventListener("click",async function(){var dl=DLX;if(!dl){$("msg").textContent="Saving is not available in this view.";return}
+ var c=document.documentElement.cloneNode(true);c.querySelectorAll("#ctl,script").forEach(function(e){e.remove()});
+ try{await dl.save({filename:"monthly-recap-"+cur+".html",data:new Blob(["<!DOCTYPE html>"+c.outerHTML],{type:"text/html"})})}catch(x){}});
+</script>
+</body>
+</html>
