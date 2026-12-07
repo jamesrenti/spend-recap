@@ -11,9 +11,9 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a18;--surface:#1c2421;--ink:#e8eeea;--mute:#9aa7a1;--line:#2d3833;--inc:#5cc29a;--exp:#f0a050;--sav:#6fa3dc;--neg:#e5806e;--p1:#7aa6d4;--p2:#f0a050;--p3:#7bc472;--p4:#c99bc0;--p5:#ef8a86;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#141a18;--surface:#1c2421;--ink:#e8eeea;--mute:#9aa7a1;--line:#2d3833;--inc:#5cc29a;--exp:#f0a050;--sav:#6fa3dc;--neg:#e5806e;--p1:#7aa6d4;--p2:#f0a050;--p3:#7bc472;--p4:#c99bc0;--p5:#ef8a86;color-scheme:dark}
 *,*::before,*::after{box-sizing:inherit}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:720px;margin:0 auto;padding:28px 18px 56px}
+main{max-width:1180px;margin:0 auto;padding:28px max(18px,env(safe-area-inset-right)) 56px max(18px,env(safe-area-inset-left))}
 h1{font:600 28px/1.2 "IBM Plex Serif",Georgia,serif;margin:0 0 6px}
 h2{font:600 19px/1.3 "IBM Plex Serif",Georgia,serif;margin:30px 0 6px}
 .sub,.note{color:var(--mute);max-width:62ch}.sub{margin:0 0 18px}.note{font-size:14px}
@@ -37,6 +37,18 @@ svg text{pointer-events:none}
 .lg div[data-n]{cursor:pointer;border-radius:6px;padding:2px 4px;margin-left:-4px}
 .lg div.on{background:var(--bg);outline:1px solid var(--line)}
 .dr{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.dr .q{font-size:15px;margin-bottom:8px}
+h1{font-size:clamp(22px,5vw,28px)}
+.grid,.txt{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;align-items:start}.grid>div,.txt>div{min-width:0}
+@media(min-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.txt{grid-template-columns:repeat(3,minmax(0,1fr))}.pie svg{width:160px;height:160px}}
+.lg span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:400px){.lg{min-width:150px}.lg div{gap:5px}.lg b,.lg small,.lg em{min-width:0;flex:none;font-size:12px}.lg small,.lg em{padding-left:2px}.pie svg{width:min(150px,38vw);height:auto}.btn,button,select{padding:8px 12px}}
+.btn,button,select{max-width:100%;touch-action:manipulation}
+.pdf .grid,.pdf .txt{display:block}.pdf main{max-width:720px}
+.tr{display:grid;grid-template-columns:64px minmax(70px,1fr) 76px 64px;gap:8px;align-items:center;margin:8px 0;font-size:14px}
+@media(max-width:400px){.tr{grid-template-columns:54px minmax(36px,1fr) 64px 56px;gap:6px;font-size:13px}.tr em{font-size:12px}}
+.tr b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.tr em{font-style:normal;text-align:right;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}.tr em.pos{color:var(--inc)}.tr em.neg{color:var(--neg)}
+.sp{width:100%;height:30px}
 .fx{margin:2px 0 10px;padding-left:18px;font-size:14px;color:var(--mute)}.fx li{margin:3px 0}
 ul{padding-left:20px;margin:6px 0}li{margin:7px 0;max-width:64ch}
 </style>
@@ -63,6 +75,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&am
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
 function pm(v){return (v<0?"−":"+")+"₱"+fmt(Math.abs(v))}
 function pp(v){return (v<0?"−":"")+"₱"+fmt(Math.abs(v))}
+function sgp(v){return (v<0?"−":"+")+Math.abs(v).toFixed(1)+"%"}
 function pc(v,d){return d?(v/d*100).toFixed(1)+"%":"0%"}
 function lab(v){return v>=1000?(v/1000).toFixed(v%1000?1:0)+"k":String(Math.round(v))}
 function dim(k){return new Date(+k.slice(0,4),+k.slice(5),0).getDate()}
@@ -148,13 +161,25 @@ function render(k){cur=k;var m=MS[k],i=KEYS.indexOf(k);CN=Math.max(1,Math.min(CN
  BL[1]=function(sel){return block(1,"Needs, Wants and Savings",q1,it,den,lab(m.inc),sel,function(n){return FL[n]&&n!="Other expenses"?tops(csm(m,FL[n])):n=="Other expenses"?tops(csm(m,FL[n])):null},function(x){return ["₱"+fmt(x.v)+" ("+pc(x.v,den)+" of income)"+(bm&&bm[x.n]!==undefined?bv(x.v,bm[x.n]):"")].concat(F1(x.n))})};
  BL[2]=function(sel){return block(2,"Where expenses went","Largest: "+ts.map(function(s){return esc(s)+" "+pc(m.sub[s],m.exp)}).join(", ")+" of ₱"+fmt(m.exp)+" expenses."+hint,mix(m,nm5),m.exp,lab(m.exp),sel,function(n){return n=="Other"?tops(o5()):null},function(x){return ["₱"+fmt(x.v)+" ("+pc(x.v,m.exp)+" of expenses)"+(avg?bv(x.v,x.n=="Other"?ob(nm5):avg.sub[x.n]||0):"")].concat(F2(x.n))})};
  if(avg)BL[3]=function(sel){return cblock(3,pk.length==1?"Versus previous month":"Versus "+pk.length+"-month average",ql(m,avg,al)+hint,m,avg,bl,sel,function(n){if(n!="Other")return null;var t=tops(o5()),nn=t.filter(function(z){return z.n!="Other"}).map(function(z){return z.n});t.forEach(function(y){y.b=y.n=="Other"?ob(nm5.concat(nn)):avg.sub[y.n]||0});return t},function(x){var b=x.n=="Other"?ob(nm5):avg.sub[x.n]||0;return ["₱"+fmt(x.v)+" vs ₱"+fmt(b)+" ("+pm(x.v-b)+(b?", "+(x.v>=b?"+":"−")+Math.abs((x.v-b)/b*100).toFixed(0)+"%":"")+")"].concat(F2(x.n))})};
+h+="<div class=\"grid\">";
  for(var bi=1;bi<BL.length;bi++)h+="<div id=\"b"+bi+"\">"+BL[bi]()+"</div>";
+ var W=Math.max(CN+1,3),ws=KEYS.slice(Math.max(0,i-W+1),i+1),ws6=KEYS.slice(Math.max(0,i-5),i+1);
+ if(ws.length>=2){var pt=[],RW=[["Needs",function(x){return x.cat.Needs||0},-1,"--inc"],["Wants",function(x){return x.cat.Wants||0},-1,"--exp"],["Savings",function(x){return x.sav},1,"--sav"],["Left over",function(x){return x.inc-x.exp-x.sav},1,"--mute"]];
+  var tr=RW.map(function(r){var vs=ws.map(function(k){return r[1](MS[k])}),last=vs[vs.length-1],first=vs[0],d=last-first,c=Math.abs(d)<1?"":r[2]*d>0?"pos":"neg",lo=Math.min.apply(null,vs.concat(0)),hi=Math.max.apply(null,vs.concat(0)),rg=hi-lo||1,y0=2+26*hi/rg,bw=120/vs.length,ch=first?sgp(d/Math.abs(first)*100):pm(d);
+   if(r[0]!="Left over")pt.push(r[0]+" "+ch);
+   var bars=vs.map(function(v,j){var hh=Math.max(Math.abs(v)/rg*26,1);return "<rect x=\""+(j*bw+1).toFixed(1)+"\" y=\""+(v>=0?y0-hh:y0).toFixed(1)+"\" width=\""+(bw-2).toFixed(1)+"\" height=\""+hh.toFixed(1)+"\" rx=\"1.5\" fill=\"var("+(v<0?"--neg":r[3])+")\" opacity=\""+(j==vs.length-1?1:.45)+"\"/>"}).join("");
+   return "<div class=\"tr\"><span>"+r[0]+"</span><svg class=\"sp\" viewBox=\"0 0 120 30\" preserveAspectRatio=\"none\" role=\"img\" aria-label=\""+r[0]+" trend\">"+bars+"</svg><b>"+pp(last)+"</b><em class=\""+c+"\">"+ch+"</em></div>"}).join("");
+  var wl=mname(ws[0])+" "+ws[0].slice(0,4)+" to "+mname(ws[ws.length-1])+" "+ws[ws.length-1].slice(0,4);
+  h+="<div><h2>Trend by main category</h2><p class=\"q\">"+wl+": "+pt.join(", ")+".</p><div class=\"card\">"+tr+"<p class=\"note\" style=\"margin:6px 0 0\">"+ws.length+" months, following the Compare to choice. Solid bar is the latest month; change is first to last month.</p></div></div>"}
+ h+="</div>";
  var sm="In "+mname(k)+" "+k.slice(0,4)+", income was ₱"+fmt(m.inc)+", expenses ₱"+fmt(m.exp)+" and savings ₱"+fmt(m.sav)+" ("+rate.toFixed(1)+"% of income), leaving "+(net<0?"a shortfall of ₱"+fmt(-net):"₱"+fmt(net))+".";
  if(prev)sm+=" "+finds(m,prev,pl)[0];if(avg)sm+=" "+finds(m,avg,al)[0];
  var kf=[];
  if(ts.length>1)kf.push(ts[0]+" and "+ts[1]+" together make up "+pc(m.sub[ts[0]]+m.sub[ts[1]],m.exp)+" of expenses.");
  kf.push("Needs were "+pc(nd,den)+" and Wants "+pc(wt,den)+" of income"+(avg&&avg.inc?"; Wants were "+pc(avg.cat.Wants||0,avg.inc)+(pk.length==1?" in the previous month.":" on average over "+pk.length+" months."):"."));
  if(prev)kf=kf.concat(finds(m,prev,pl).slice(1));if(avg)kf=kf.concat(finds(m,avg,al).slice(1));
+ var run=function(f,s){var vs=ws6.map(function(k){return f(MS[k])}),n=0;for(var j=vs.length-1;j>0&&s*(vs[j]-vs[j-1])>0.5;j--)n++;return n};
+ [["Needs",function(x){return x.cat.Needs||0}],["Wants",function(x){return x.cat.Wants||0}]].forEach(function(r){var u=run(r[1],1),d=run(r[1],-1);if(u>=3)kf.push(r[0]+" rose in each of the last "+u+" months.");if(d>=3)kf.push(r[0]+" fell in each of the last "+d+" months.")});
  var ut=m.sub.Untagged||0;if(ut>0)kf.push("₱"+fmt(ut)+" ("+pc(ut,m.exp)+") of expenses has no subcategory.");
  var rc=[];
  if(net<den*0.02)rc.push("Margin is thin (₱"+fmt(net)+" left). Keep a ₱2,000–3,000 cash float before moving leftovers into savings.");
@@ -163,7 +188,7 @@ function render(k){cur=k;var m=MS[k],i=KEYS.indexOf(k);CN=Math.max(1,Math.min(CN
  if(ut>m.exp*0.05)rc.push("Tag the ₱"+fmt(ut)+" of untagged expenses so the breakdown stays reliable.");
  rc.push(rate<20?"Savings were "+rate.toFixed(1)+"% of income. Automating a fixed amount on each payday would help lift it.":"Savings rate is healthy at "+rate.toFixed(1)+"%. Keep the payday transfers steady.");
  var li=function(a){return "<ul>"+a.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>"};
- h+="<h2>Summary</h2><p class=\"q\">"+esc(sm)+"</p><h2>Key findings</h2>"+li(kf)+"<h2>Recommendations</h2>"+li(rc.slice(0,4));
+ h+="<div class=\"txt\"><div><h2>Summary</h2><p class=\"q\">"+esc(sm)+"</p></div><div><h2>Key findings</h2>"+li(kf)+"</div><div><h2>Recommendations</h2>"+li(rc.slice(0,4))+"</div></div>";
  $("rep").innerHTML=h}
 function buildCmp(k){var i=KEYS.indexOf(k),o="",j;for(j=1;j<=Math.min(6,i);j++)o+="<option value=\""+j+"\">"+(j==1?"Compare to previous month":"Compare to "+j+"-month average")+"</option>";$("cmp").innerHTML=o;$("cmp").hidden=!o;CN=Math.max(1,Math.min(CN,i));if(o)$("cmp").value=CN}
 function tap(e){var t=e.target.closest&&e.target.closest("[data-b]");if(!t)return;var b=+t.getAttribute("data-b"),n=t.getAttribute("data-n");SEL[b]=SEL[b]==n?null:n;$("b"+b).innerHTML=BL[b](SEL[b])}
@@ -185,7 +210,7 @@ async function savePdf(){var dl=DLX;if(!dl){$("msg").textContent="Saving is not 
   if(!window.html2canvas)await loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
   if(!window.jspdf)await loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
   var cv=await html2canvas(document.querySelector("main"),{scale:2,windowWidth:760,backgroundColor:"#f6f7f5",onclone:function(d){
-   d.documentElement.setAttribute("data-theme","light");var cs=d.defaultView.getComputedStyle(d.documentElement),mute=cs.getPropertyValue("--mute").trim();
+   d.documentElement.setAttribute("data-theme","light");d.documentElement.classList.add("pdf");var cs=d.defaultView.getComputedStyle(d.documentElement),mute=cs.getPropertyValue("--mute").trim();
    var rs=function(v){return v.replace(/var\((--[\w-]+)\)/g,function(a,n){return cs.getPropertyValue(n).trim()})};
    d.querySelectorAll("svg *").forEach(function(e){["fill","stroke"].forEach(function(a){var v=e.getAttribute(a);if(v&&v.indexOf("var(")>=0)e.setAttribute(a,rs(v))});if(e.tagName=="text"){e.setAttribute("fill",mute);e.setAttribute("font-size","12");e.setAttribute("font-weight","600");e.setAttribute("font-family","IBM Plex Sans, Arial, sans-serif")}});
    ["#ctl",".sub"].forEach(function(q){var e=d.querySelector(q);if(e)e.style.display="none"});
